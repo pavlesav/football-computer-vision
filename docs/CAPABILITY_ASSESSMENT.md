@@ -29,7 +29,7 @@ fragmentation.**
 
 ## What's genuinely good (and why)
 
-**Possession and pass-dominance are within ~4 percentage points of SofaScore.** Across all 7 test matches, mean possession error was 4.2pp at the time of writing (4.1pp in the final table), and on
+**Possession and pass-dominance are off from SofaScore by ~4 percentage points on average.** Across all 7 test matches, mean possession error was 4.2pp at the time of writing (4.1pp in the final table), and on
 well-covered games (sut-mla, jez-jed) it is 1pp. These are *coverage-invariant*
 signals: they measure the split rather than the absolute count, so they hold even
 when we only see part of the match. This is the strongest evidence that the

@@ -26,8 +26,8 @@ map to pitch metres, and all of it is persisted once as a per-frame *game state*
 Everything downstream reads that artifact instead of the video; ball tracking, possession and
 events run on the CPU and iterate in seconds.
 
-Measured against SofaScore on 7 full matches, team possession is within **4.1 percentage
-points** and the pass split between teams within **3.9 pp**; the final score, read from the
+Measured against SofaScore on 7 full matches, the mean error is **4.1 percentage points** on
+team possession and **3.9 pp** on the pass split between teams (worst match: 9 and 10 pp); the final score, read from the
 broadcast's own scoreboard graphic, matched the real result on **7 of 7** matches. Passes are
 attributed to a named player automatically (VLM shirt-number reading plus appearance
 re-identification) for **61% of pass events**, with a 20-30 minute human verification pass per
