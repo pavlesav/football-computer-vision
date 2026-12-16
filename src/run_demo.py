@@ -634,6 +634,9 @@ def main():
                         help="Print the clip windows with the most passes and exit")
     parser.add_argument("--show_timestamp", action="store_true",
                         help="Draw the video timestamp (debug aid, off for the demo)")
+    parser.add_argument("--no_pass_arrows", action="store_true",
+                        help="Keep the event feed and possession panel but draw "
+                             "no pass arrows on the grass or the minimap")
     parser.add_argument("--minimap_pos", default="bottom-left",
                         choices=["bottom-left", "bottom-center", "bottom-right"])
     parser.add_argument("--line_flash_sec", type=float, default=2.0,
@@ -936,7 +939,7 @@ def main():
                               color=line_color(render_sec, args.line_flash_sec,
                                                base=LINE_COLOR),
                               thickness=LINE_THICKNESS)
-            if overlay is not None:
+            if overlay is not None and not args.no_pass_arrows:
                 overlay.draw_pass_arrows(out_frame, P_smooth, abs_frame)
             # Draw far players (higher on screen) first so near players'
             # badges win any collision nudging.
@@ -961,7 +964,8 @@ def main():
                 draw_minimap(out_frame, player_pitch_pts, ball_pitch_pt,
                              viewport_pts=viewport,
                              pass_arrows=(overlay.minimap_arrows(abs_frame)
-                                          if overlay is not None else None),
+                                          if overlay is not None
+                                          and not args.no_pass_arrows else None),
                              position=args.minimap_pos)
             if overlay is not None:
                 overlay.draw_hud(out_frame, abs_frame)
