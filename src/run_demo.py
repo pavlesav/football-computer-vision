@@ -13,6 +13,11 @@ Step 1 — find track IDs in the clip:
 
 Step 2 — edit PLAYER_NAMES below, then render final demo:
     python -m src.run_demo --match sut-mla --start_ts 1:04:48 --duration_sec 16
+
+Event layer: if ``output/events/{match}_events.json`` exists (from
+``python -m src.events``), detected passes, the event feed and a possession
+bar are drawn on top (:mod:`src.demo_overlays`). ``--list_windows`` prints
+the clip windows with the most passes, to pick a clip that shows them.
 """
 import argparse
 import sys
@@ -35,6 +40,17 @@ from src.manual_calibration import load_match_seeds
 from src.ball_annotation import (
     load_ball_annotations,
     interpolate_ball as interpolate_ball_annotation,
+)
+from src.demo_overlays import (
+    EventOverlay,
+    LabelPlacer,
+    draw_minimap_arrows,
+    format_player_label,
+    line_color,
+    load_font,
+    load_events,
+    readable_on,
+    pass_windows,
 )
 from src.run_pnlcalib_video import (
     load_models,
@@ -74,8 +90,8 @@ PLAYER_NAMES: dict[int, tuple[str, int, int | None]] = {
     253: ('N.A.Cordoba',   1,  28),
     230: ('L.Knezevic',    1,   7),  604: ('L.Knezevic',    1,   7),
     # ── REFEREES ─────────────────────────────────────────────────────────────
-    337: ('Sudija', 2, None),  393: ('Sudija', 2, None),
-    502: ('Sudija', 2, None),  494: ('Sudija', 2, None),
+    337: ('Ref', 2, None),  393: ('Ref', 2, None),
+    502: ('Ref', 2, None),  494: ('Ref', 2, None),
 }
 
 # When two players' paths cross, BoT-SORT can swap their IDs.
@@ -293,6 +309,8 @@ def draw_minimap(
     player_pts: dict[int, tuple[np.ndarray, int]],
     ball_pt: Optional[np.ndarray],
     viewport_pts: Optional[list[tuple[float, float]]] = None,
+    pass_arrows: Optional[list] = None,
+    position: str = "bottom-center",
 ) -> None:
     pad = 8
     cw = MINIMAP_W + 2 * pad
@@ -339,6 +357,10 @@ def draw_minimap(
             cv2.circle(mm, (mx, my), 5, color, -1)
             cv2.circle(mm, (mx, my), 5, (0, 0, 0), 1)
 
+    if pass_arrows:
+        draw_minimap_arrows(mm, pass_arrows, Config.TEAM_COLORS,
+                            lambda x, y: _mm_pt(x, y, pad))
+
     if ball_pt is not None:
         bx, by = _mm_pt(float(ball_pt[0]), float(ball_pt[1]), pad)
         if 0 <= bx < cw and 0 <= by < ch:
@@ -346,8 +368,14 @@ def draw_minimap(
             cv2.circle(mm, (bx, by), 4, (0, 0, 0), 1)
 
     fh, fw = frame.shape[:2]
-    x1 = (fw - cw) // 2
-    y1 = fh - ch - 14
+    margin = 24
+    if position == "bottom-left":
+        x1 = margin
+    elif position == "bottom-right":
+        x1 = fw - cw - margin
+    else:
+        x1 = (fw - cw) // 2
+    y1 = fh - ch - (margin if position != "bottom-center" else 14)
     roi = frame[y1:y1 + ch, x1:x1 + cw]
     frame[y1:y1 + ch, x1:x1 + cw] = cv2.addWeighted(roi, 0.2, mm, 0.8, 0)
     cv2.rectangle(frame, (x1, y1), (x1 + cw, y1 + ch), (160, 160, 160), 1)
@@ -372,24 +400,9 @@ def draw_ball_triangle(frame: np.ndarray, bbox) -> None:
     cv2.polylines(frame, [tri], True, (0, 0, 0), 1)
 
 
-_FONT_CACHE: dict[int, ImageFont.FreeTypeFont] = {}
-
-def _load_font(size: int) -> ImageFont.FreeTypeFont:
-    if size not in _FONT_CACHE:
-        for path in [
-            "C:/Windows/Fonts/arialbd.ttf",
-            "C:/Windows/Fonts/arial.ttf",
-            "C:/Windows/Fonts/calibrib.ttf",
-            "C:/Windows/Fonts/verdanab.ttf",
-        ]:
-            try:
-                _FONT_CACHE[size] = ImageFont.truetype(path, size)
-                break
-            except OSError:
-                pass
-        else:
-            _FONT_CACHE[size] = ImageFont.load_default()
-    return _FONT_CACHE[size]
+def _load_font(size: int) -> ImageFont.ImageFont:
+    # Bold system font with Windows, Linux and macOS fallbacks.
+    return load_font(size, bold=True)
 
 
 def _bgr_to_rgb(c) -> tuple:
@@ -397,7 +410,8 @@ def _bgr_to_rgb(c) -> tuple:
 
 
 def _text_badge(frame: np.ndarray, text: str, cx: int, cy: int,
-                bg_color, text_color=(0, 0, 0), font_size: int = 17) -> None:
+                bg_color, text_color=(0, 0, 0), font_size: int = 17,
+                placer: Optional[LabelPlacer] = None) -> None:
     font = _load_font(font_size)
     img = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
     draw = ImageDraw.Draw(img)
@@ -405,6 +419,10 @@ def _text_badge(frame: np.ndarray, text: str, cx: int, cy: int,
     tw, th = bb[2] - bb[0], bb[3] - bb[1]
     lx, ty = cx - tw // 2, cy - th
     pad = 5
+    if placer is not None:
+        _, dy = placer.place((lx - pad, ty - pad, lx + tw + pad, cy + pad))
+        ty += dy
+        cy += dy
     try:
         draw.rounded_rectangle([lx - pad, ty - pad, lx + tw + pad, cy + pad],
                                 radius=4, fill=_bgr_to_rgb(bg_color))
@@ -428,7 +446,8 @@ def _stroke_text(frame, text, pos, scale, color, thickness=2) -> None:
 REF_TEAM_ID = 2
 
 
-def draw_player_annotation(frame, bbox, name, team_id, speed_kmh, dist_m, track_id, jersey_no=None) -> None:
+def draw_player_annotation(frame, bbox, name, team_id, speed_kmh, dist_m, track_id,
+                           jersey_no=None, placer: Optional[LabelPlacer] = None) -> None:
     x1, y1, x2, y2 = bbox
     cx = (x1 + x2) // 2
     color = Config.TEAM_COLORS.get(team_id, (180, 180, 180))
@@ -438,8 +457,9 @@ def draw_player_annotation(frame, bbox, name, team_id, speed_kmh, dist_m, track_
     if not name:
         return
 
-    label = f"{name},{jersey_no}" if jersey_no is not None else name
-    _text_badge(frame, label, cx, y1 - 6, color)
+    label = format_player_label(name, jersey_no, is_referee=(team_id == REF_TEAM_ID))
+    _text_badge(frame, label, cx, y1 - 6, color,
+                text_color=readable_on(color), placer=placer)
 
     # Referees / staff: name above (already drawn), no speed / distance.
     if team_id == REF_TEAM_ID:
@@ -600,7 +620,40 @@ def main():
                               "seeds dominate inside the gap), but more lag "
                               "relative to labeled GT poses. 4–6 for densely-"
                               "seeded clips, 8+ for clips with gaps >15 frames.")
+    parser.add_argument("--events", default=None,
+                        help="Event export to overlay (default: "
+                             "output/events/{match}_events.json if it exists)")
+    parser.add_argument("--no_events", action="store_true",
+                        help="Render without the event layer")
+    parser.add_argument("--team_map", default="0=0,1=1",
+                        help="Export team id -> demo team id (0 = blue, "
+                             "1 = yellow), e.g. '0=1,1=0' if colours come out swapped")
+    parser.add_argument("--team_names", default="SUT,MLD",
+                        help="Short names for demo teams 0 and 1 in the HUD")
+    parser.add_argument("--list_windows", action="store_true",
+                        help="Print the clip windows with the most passes and exit")
+    parser.add_argument("--show_timestamp", action="store_true",
+                        help="Draw the video timestamp (debug aid, off for the demo)")
+    parser.add_argument("--minimap_pos", default="bottom-left",
+                        choices=["bottom-left", "bottom-center", "bottom-right"])
+    parser.add_argument("--line_flash_sec", type=float, default=2.0,
+                        help="Draw the projected pitch lines in an accent "
+                             "colour for this many seconds, then fade to white")
     args = parser.parse_args()
+
+    # ── Event layer ───────────────────────────────────────────────────
+    events = []
+    if not args.no_events:
+        ev_path = (Path(args.events) if args.events
+                   else Config.OUTPUT_EVENTS_DIR / f"{args.match}_events.json")
+        if ev_path.exists():
+            team_map = {int(a): int(b) for a, b in
+                        (kv.split("=") for kv in args.team_map.split(","))}
+            events = load_events(ev_path, team_map=team_map)
+            print(f"Loaded {len(events)} events from {ev_path}")
+        else:
+            print(f"No event export at {ev_path}; rendering without the event layer "
+                  f"(run `python -m src.events --match {args.match}` first)")
 
     video_path = str(Config.MATCH_VIDEOS[args.match])
     cap = cv2.VideoCapture(video_path)
@@ -610,6 +663,29 @@ def main():
     fps = cap.get(cv2.CAP_PROP_FPS)
     fw = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     fh_v = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+
+    if args.list_windows:
+        seeds = load_match_seeds(args.match)
+        seed_frames = np.array(sorted(seeds)) if seeds else np.array([])
+        print(f"Clip windows with the most completed passes ({args.duration_sec}s):")
+        for f0, n, n_ok in pass_windows(events, fps, window_sec=args.duration_sec):
+            start = max(0, f0 - int(2 * fps))       # open 2 s before the first pass
+            t = int(start / fps)
+            ts = f"{t // 3600}:{t % 3600 // 60:02d}:{t % 60:02d}"
+            seeded = bool(seed_frames.size and ((seed_frames >= start)
+                          & (seed_frames < start + args.duration_sec * fps)).any())
+            print(f"  --start_ts {ts}   passes {n:2d} (completed {n_ok:2d})"
+                  f"{'   [manual calibration seeds]' if seeded else ''}")
+        cap.release()
+        return
+
+    roster = {(team, num): name for name, team, num in PLAYER_NAMES.values()
+              if num is not None and team in (0, 1)}
+    names = args.team_names.split(",")
+    overlay = (EventOverlay(events, fps, Config.TEAM_COLORS,
+                            {0: names[0], 1: names[1]}, roster=roster)
+               if events else None)
+    placer = LabelPlacer()
 
     start_sec = parse_ts(args.start_ts)
     start_abs = int(start_sec * fps)
@@ -848,6 +924,7 @@ def main():
         # ── Render ────────────────────────────────────────────────────
         out_frame = frame.copy()
 
+        placer.reset()
         if args.discover:
             for p in players:
                 draw_discover_box(out_frame, p["bbox"], p["track_id"])
@@ -855,8 +932,15 @@ def main():
                 draw_ball_triangle(out_frame, draw_bbox)
         else:
             if P_smooth is not None:
-                project_lines(out_frame, P_smooth, color=LINE_COLOR, thickness=LINE_THICKNESS)
-            for p in players:
+                project_lines(out_frame, P_smooth,
+                              color=line_color(render_sec, args.line_flash_sec,
+                                               base=LINE_COLOR),
+                              thickness=LINE_THICKNESS)
+            if overlay is not None:
+                overlay.draw_pass_arrows(out_frame, P_smooth, abs_frame)
+            # Draw far players (higher on screen) first so near players'
+            # badges win any collision nudging.
+            for p in sorted(players, key=lambda q: q["bbox"][3]):
                 raw_tid = p["track_id"]
                 display_tid = resolve_tid(raw_tid, render_sec)
                 name, team_id, jersey_no = PLAYER_NAMES.get(display_tid, (None, 2, None))
@@ -868,16 +952,22 @@ def main():
                     out_frame, p["bbox"], name, team_id,
                     player_stats.speed(raw_tid),
                     player_stats.dist(canonical),
-                    display_tid, jersey_no,
+                    display_tid, jersey_no, placer=placer,
                 )
             if draw_bbox is not None:
                 draw_ball_triangle(out_frame, draw_bbox)
             if P_smooth is not None and player_pitch_pts:
                 viewport = compute_viewport_polygon(P_smooth, fw, fh_v)
                 draw_minimap(out_frame, player_pitch_pts, ball_pitch_pt,
-                             viewport_pts=viewport)
+                             viewport_pts=viewport,
+                             pass_arrows=(overlay.minimap_arrows(abs_frame)
+                                          if overlay is not None else None),
+                             position=args.minimap_pos)
+            if overlay is not None:
+                overlay.draw_hud(out_frame, abs_frame)
 
-        draw_timestamp(out_frame, abs_frame, fps)
+        if args.show_timestamp or args.discover:
+            draw_timestamp(out_frame, abs_frame, fps)
         writer.write(out_frame)
 
     cap.release()
