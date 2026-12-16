@@ -21,7 +21,7 @@ is reproducible with `python -m src.sofa_eval` (team level) and `--players`
 | Pass maps, territory, momentum (team and zone) | **Usable** | Built on the above; limited by calibration coverage, not by the event logic |
 | Per-player stats (who passed how much) | **Developing** | **61%** of passes attributed to a numbered player, 153 of 210 line-up players identified, Spearman rho **0.43** |
 | Shots (event-level) | **Not automated** | Detector is conservative; needs a candidate plus human-tag workflow |
-| Duels, fouls, aerials (event-level) | **Not built** | Out of scope for single-camera broadcast |
+| Duels, fouls, aerials (event-level) | **Not built** | Done manually across the industry |
 
 In one sentence: **team-level and zone-level analytics are reliable; player-level
 attribution works but is limited by camera calibration coverage and track
@@ -58,12 +58,12 @@ recall. The cause is not the event logic; it is **identity attribution**. Only
 ~15-28% of detected events are attributed to an identified player, because:
 
 - BoT-SORT produces 190-370 distinct track fragments *per half* that touch the
-  ball (~1.7 events each), every camera cut ends a track and starts new ones.
+  ball (~1.7 events each); every camera cut ends a track and starts new ones.
 - A human can label ~40 tracks per half (the prominent ones), covering only
   24-36% of event participations.
 - **Identity propagation** (this session) spreads those labels to adjacent
   fragments at perfect precision (CV 1.00) but low yield (+2-6pp attribution),
-  because it cannot cross a camera cut, position continuity is meaningless
+  because it cannot cross a camera cut; position continuity is meaningless
   once the camera jumps, and the persisted appearance embeddings were
   previously measured to carry no within-team identity signal.
 
@@ -76,7 +76,7 @@ human labeling or more event tuning.
 The "purpose-trained appearance model" above was built and measured, and it
 works. A pretrained **osnet_ain_x1_0** ReID model (torchreid multi-source
 domain-generalization weights) run over the stored player bboxes carries strong
-within-team identity signal, **P(same-player pair closer than cross-player
+within-team identity signal: **P(same-player pair closer than cross-player
 pair) = 0.835** pooled across 12 labeled halves, vs **0.43 (chance)** for the
 old ResNet18 team-classifier embeddings. The earlier "embeddings carry no
 identity signal" result was specific to ResNet18; it does not generalize.
@@ -120,7 +120,7 @@ Three additions turned the numbered-identity layer from human-seeded to
 1. **Jersey-meta auto-anchors** (`identity_propagation._jersey_meta_anchors`):
    confident jersey metas seed propagation even with NO human identity file.
    The proof match is sut-pet (zero human labels): **attribution 5%→53%,
-   rho −0.25→+0.40, XI 24/29**, the fully-automatic path works end-to-end.
+   rho −0.25→+0.40, XI 24/29**; the fully-automatic path works end-to-end.
 2. **Qwen2-VL reader at scale** (`src/jersey_vlm.py`): 17 ms/crop on the RTX
    5070, ~10 min per half at the full 22k-crop budget; easyocr took ~an hour
    for 2-6× fewer confident numbers (dec-mla p1: 13 easyocr → 138 VLM metas).
@@ -128,7 +128,7 @@ Three additions turned the numbered-identity layer from human-seeded to
    (`jersey_ocr.resolve_uniqueness`): shirt numbers are unique per team, so
    several gate-passed metas claiming one (team, number) are the same
    fragmented player. Demoted records are now kept (`demoted_for`) and seed
-   propagation with the same key, **only for VLM files**: with easyocr's
+   propagation with the same key, but **only for VLM files**: with easyocr's
    sparse reads this measurably reverses (sut-mla rho 0.42→0.04, structured
    digit confusions), so the seeds are reader-gated. A demoted-seed vote
    floor of 5 was swept and lost on every pooled metric; 3 stays.
@@ -140,7 +140,7 @@ the VLM with `min_box_h` 70 instead of 90 on sut-pet regressed everything
 (rho 0.40→0.12, attribution 53%→49%): sub-90px torso crops read worse AND
 displace tall crops from the capped 22k budget. The floor stays at 90.
 
-Rank correlation dipped 0.43→0.38 while the matched-player set grew 125→173,
+Rank correlation dipped 0.43→0.38 while the matched-player set grew 125→173;
 newly-reached players are the thinly-observed ones, which drag rank stability
 down even as every volume metric rises. Per-match rho now spans 0.70
 (dec-mla) to 0.07 (mla-bud-2, the night match whose team classifier is the
@@ -152,7 +152,7 @@ identity attribution is no longer the cap.
 
 Both the SoccerNet-2025 GSR winner (GSR-1) and the prior SOTA ("From
 Broadcast to Minimap", CVPRW 2025) assign teams by *clustering appearance-ReID
-embeddings*, no per-match supervision. Tested on our footage
+embeddings*, with no per-match supervision. Tested on our footage
 (`src/team_cluster.py`, cosine k-means over the cached OSNet reid.npz + a
 seed-based cluster→team grouping):
 
@@ -161,7 +161,7 @@ seed-based cluster→team grouping):
   where raw k-means clusters are still ~98% team-pure even though the two
   teams' centroids converge to 0.79-0.94 cosine under floodlights.
 - Two grouping failure modes were found and engineered around: a team's kit
-  splitting into multiple appearance clusters (sut-pet p2, naive
+  splitting into multiple appearance clusters (sut-pet p2: naive
   "two biggest clusters = two teams" paired two fragments of the SAME team),
   and night-game team-vs-team similarity exceeding ref-vs-team similarity
   (which collapses agglomerative merging). The seed rule (biggest cluster =
@@ -192,7 +192,7 @@ named, 4 flagged as mixed. Measured effect:
 | sut-pet after (H1 verified, H2 untouched) | **0.619** | 38.3% | 58.5% | 21/29 |
 | pooled 7 matches | 0.392 → **0.426** | 55.9% | 60.9% | 170/210 |
 
-XI drops because rejections delete wrong identities, precision cleanup by
+XI drops because rejections delete wrong identities: precision cleanup by
 design (e.g. t0 #16 is now exactly 40 passes vs SofaScore's 40). The
 cost/benefit: **~10 min of human
 verification per half buys ~+0.2 rho on that match**; a full 14-half sweep is
@@ -208,7 +208,7 @@ numbers, 5 rejected on visible kit/number contradictions, 4 tracks newly
 numbered, 4 flagged mixed, illegible cards honestly skipped). Result:
 #16 lands at 42 vs SofaScore 40; #6 recall improved; rho dipped
 0.62→0.53 *because correct-but-thin players joined the ranking* (t1 #33:
-1 attributed vs 50 true passes, a homography-coverage disclosure, not an
+1 attributed vs 50 true passes; a homography-coverage disclosure, not an
 identity error). Both halves' reviews raised match recall to 39.1% and kept
 attribution ~58%. The review layer is now three-tier: automatic → model
 vision → human, each catching what the previous one can't.
@@ -245,10 +245,10 @@ cheap gate: veto #N=1 claims on non-GK-role groups).
 - **`src/track_split.py`** (the last missing SoccerNet-GSR step): tracks
   whose VLM reads form two consistent runs of different numbers provably
   changed player mid-life. Found **396 such tracks across 14 halves**
-  (~28/half, the ID-swap class is that common); split at the run boundary,
+  (~28/half; the ID-swap class is that common); split at the run boundary,
   reads reassigned per fragment, artifact backed up. Effect pooled:
   **pass recall 56.0→59.1%, attribution 59.1→62.1%** (vetoed conflicts
-  became clean confident numbers on the split halves); rho 0.443→0.419,
+  became clean confident numbers on the split halves); rho 0.443→0.419;
   the usual dilution as freed thin fragments join the ranking, recoverable
   with one verify pass over the post-split state.
 - **#1-claim gate** in `jersey_ocr.aggregate`: confident jersey #1 claims
@@ -256,7 +256,7 @@ cheap gate: veto #N=1 claims on non-GK-role groups).
   #1s are goalkeepers, identified by roles, never by jersey).
 - **`verify_ui --clips`**: every review card now carries a short cropped
   MP4 (bbox-tracked crop, ~2.8 s, sibling `_media/` dir, ~2.5 MB/half) in
-  front of the frame strip, humans resolve shirt numbers and spot ID
+  front of the frame strip; humans resolve shirt numbers and spot ID
   swaps far better on motion than on static crops.
 
 ### Update 2026-07-12: process audit (one real bug found and fixed; split exonerated)
@@ -275,7 +275,7 @@ apparent golden regression (P 0.68/R 0.81 vs the documented 0.79/0.94) was
 entirely the eval's stale pre-split track ids reading correct passes as
 FN+FP pairs. `golden_eval` is now split-aware (fragments canonicalize to
 their parents via the split log); with that fix sut-mla scores **exactly
-its documented baseline, P 0.79 / R 0.94, carrier 98%**, and the unsplit
+its documented baseline: P 0.79 / R 0.94, carrier 98%**, and the unsplit
 control (bud-sut) stays perfect. Lesson recorded: any change that renames
 track ids must ship with id-canonicalization in every evaluator that holds
 labels by track id.

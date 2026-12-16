@@ -260,7 +260,7 @@ python -m src.golden_eval --match sut-mla --half 1
 python -m src.sofa_eval --players
 ```
 
-The unit tests need none of the above (no GPU, weights or videos) and run in CI on every push:
+The unit tests need none of the above (no GPU, weights or videos) and run in CI on every pull request and push to main:
 
 ```bash
 pip install -r requirements-test.txt
