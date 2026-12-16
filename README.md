@@ -1,5 +1,7 @@
 # Football Computer Vision
 
+[![tests](https://github.com/pavlesav/football-computer-vision/actions/workflows/tests.yml/badge.svg)](https://github.com/pavlesav/football-computer-vision/actions/workflows/tests.yml)
+
 Match event data (passes, carries, possession, goals and who made them) extracted from
 single-feed broadcast video of Montenegro's First League (1.CFL), a league that no commercial
 data provider covers.
@@ -222,13 +224,14 @@ src/                 pipeline modules (perception, game state, ball tracking, ev
 scripts/             batch utilities (verification contact sheets, golden-set labelling sheets,
                      full re-processing of one match)
 notebooks/           team-classification labelling, homography inspection, event QC,
-                     demo-clip rendering, detector training
+                     demo-clip rendering, detector training (index in notebooks/README.md)
+tests/               CPU-only unit tests: ball tracker, events, scoreboard oracle, data files
 data/
   object_detection/  971 labelled frames' YOLO labels (images not included) + CVAT export
   golden_events/     hand-labelled ball-contact ground truth for 6 segments
   manual_calibration/  57 hand-calibrated camera matrices (demo keyframes, fine-tune seed)
 models/detection/    fine-tuning config, metrics and curves (weights not included)
-docs/                capability assessment; README media
+docs/                capability assessment and development log; README media
 ```
 
 ## Running it
@@ -255,6 +258,13 @@ python -m src.verify_ui --apply verdicts.json
 # Evaluation
 python -m src.golden_eval --match sut-mla --half 1
 python -m src.sofa_eval --players
+```
+
+The unit tests need none of the above (no GPU, weights or videos) and run in CI on every push:
+
+```bash
+pip install -r requirements-test.txt
+pytest
 ```
 
 ## Tech stack

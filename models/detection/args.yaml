@@ -1,7 +1,7 @@
 task: detect
 mode: train
 model: yolov8m.pt
-data: C:\Users\PC\Desktop\GitHub\football-computer-vision\dataset\data.yaml
+data: dataset/data.yaml
 epochs: 150
 time: null
 patience: 30
@@ -106,4 +106,4 @@ auto_augment: randaugment
 erasing: 0.4
 cfg: null
 tracker: botsort.yaml
-save_dir: C:\Users\PC\Desktop\GitHub\football-computer-vision\runs\detect\football_2class_yolov8m_v22
+save_dir: runs/detect/football_2class_yolov8m_v22
