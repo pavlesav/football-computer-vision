@@ -8,8 +8,11 @@ data provider covers.
 
 <p align="center">
   <a href="docs/media/demo.mp4">
+    <picture>
+    <source srcset="docs/media/demo.webp" type="image/webp">
     <img src="docs/media/demo.gif" width="820"
          alt="Broadcast clip of FK Sutjeska vs OFK Mladost with tracked players, name and number badges, live speed, pitch-line overlay, a pass and possession feed and a minimap">
+    </picture>
   </a>
   <br><em>Sutjeska vs Mladost, 55'. Tracked players with names and shirt numbers, live speed,
   the pitch model projected onto the broadcast, a live feed of detected passes with possession,

@@ -1,6 +1,6 @@
 """
 Turn a rendered demo MP4 into the README media: a web-friendly H.264 MP4 and
-a GIF rendered at exactly the width the README displays it (820 px), so the
+an animated WebP and a fallback GIF rendered at exactly the width the README displays it (820 px), so the
 browser never upscales it.
 
     python scripts/make_readme_media.py output/demo/sut-mla_1-04-48_demo.mp4
@@ -33,6 +33,7 @@ def main():
     ap.add_argument("--gif_start", type=float, default=0.0)
     ap.add_argument("--gif_fps", type=float, default=6.0,
                     help="6 fps keeps the full-length GIF near 10 MB")
+    ap.add_argument("--webp_fps", type=float, default=25.0)
     args = ap.parse_args()
 
     if shutil.which("ffmpeg") is None:
@@ -66,7 +67,14 @@ def main():
             run(["gifsicle", "-O3", "--lossy=80", str(raw), "-o", str(gif)])
         else:
             shutil.copy(raw, gif)
-    for f in ("demo.mp4", "demo.gif"):
+    # 3. Animated WebP: full colour at full frame rate, smaller than the GIF.
+    #    The README shows it through <picture>, with the GIF as fallback.
+    run(["ffmpeg", "-y", "-v", "error", "-i", args.video,
+         "-t", str(args.gif_start + args.gif_seconds), "-ss", str(args.gif_start),
+         "-vf", f"fps={args.webp_fps},scale={args.gif_width}:-1:flags=lanczos",
+         "-c:v", "libwebp", "-lossless", "0", "-q:v", "75",
+         "-compression_level", "6", "-loop", "0", "-an", str(out / "demo.webp")])
+    for f in ("demo.mp4", "demo.gif", "demo.webp"):
         print(f"{out / f}: {(out / f).stat().st_size / 1e6:.1f} MB")
 
 
