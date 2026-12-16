@@ -15,7 +15,7 @@ is reproducible with `python -m src.sofa_eval` (team level) and `--players`
 | Layer | Status | Evidence |
 |---|---|---|
 | Final score and goals | **Reliable** | Scoreboard oracle 7/7 exact vs real results |
-| Team possession % | **Reliable** | Mean error **4.0 pp** vs SofaScore (1-2 pp on well-covered games) |
+| Team possession % | **Reliable** | Mean error **4.1 pp** vs SofaScore (1-2 pp on well-covered games) |
 | Which team dominated (pass share) | **Reliable** | Mean error **3.9 pp** |
 | Team pass volume | **Good** | About 88% of SofaScore's aggregate count; night games still coverage-limited |
 | Pass maps, territory, momentum (team and zone) | **Usable** | Built on the above; limited by calibration coverage, not by the event logic |
@@ -29,7 +29,7 @@ fragmentation.**
 
 ## What's genuinely good (and why)
 
-**Possession and pass-dominance are within ~4 percentage points of SofaScore.** Across all 7 test matches, mean possession error was 4.2pp at the time of writing (4.0pp after later fixes), and on
+**Possession and pass-dominance are within ~4 percentage points of SofaScore.** Across all 7 test matches, mean possession error was 4.2pp at the time of writing (4.1pp in the final table), and on
 well-covered games (sut-mla, jez-jed) it is 1pp. These are *coverage-invariant*
 signals: they measure the split rather than the absolute count, so they hold even
 when we only see part of the match. This is the strongest evidence that the

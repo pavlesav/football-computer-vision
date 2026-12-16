@@ -26,7 +26,7 @@ map to pitch metres, and all of it is persisted once as a per-frame *game state*
 Everything downstream reads that artifact instead of the video; ball tracking, possession and
 events run on the CPU and iterate in seconds.
 
-Measured against SofaScore on 7 full matches, team possession is within **4.0 percentage
+Measured against SofaScore on 7 full matches, team possession is within **4.1 percentage
 points** and the pass split between teams within **3.9 pp**; the final score, read from the
 broadcast's own scoreboard graphic, matched the real result on **7 of 7** matches. Passes are
 attributed to a named player automatically (VLM shirt-number reading plus appearance
@@ -171,7 +171,7 @@ calibrated. "Trusted" is the share of frames with a trusted camera calibration.
 | jed-ars | 64-36 / 55-45 | 9 pp | 10 pp | 46% |
 | mla-bud-2 | 51-49 / 53-47 | 2 pp | 1 pp | 25% |
 | sut-pet | 56-44 / 62-38 | 6 pp | 6 pp | 25% |
-| **mean** | | **4.0 pp** | **3.9 pp** | |
+| **mean** | | **4.1 pp** | **3.9 pp** | |
 
 Player level, pooled over the same seven matches: 61% of pass events are attributed to a
 numbered player, 153 of the 210 players in SofaScore's line-ups are identified, and per-player
