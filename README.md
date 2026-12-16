@@ -9,11 +9,10 @@ data provider covers.
 <p align="center">
   <a href="docs/media/demo.mp4">
     <img src="docs/media/demo.gif" width="820"
-         alt="Broadcast clip of FK Sutjeska vs OFK Mladost with tracked players, name and number badges, live speed, pass arrows, a live event feed, a possession bar and a minimap">
+         alt="Broadcast clip of FK Sutjeska vs OFK Mladost with tracked players, name and number badges, live speed, pitch-line overlay and a minimap">
   </a>
   <br><em>Sutjeska vs Mladost, 55'. Tracked players with names and shirt numbers, live speed,
-  detected passes drawn as arrows, a live event feed with possession and pass counts, and a
-  minimap of the camera's view.
+  the pitch model projected onto the broadcast, and a minimap of the camera's view.
   <a href="docs/media/demo.mp4">Full 18-second clip (MP4)</a>. </em>
 </p>
 
