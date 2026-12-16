@@ -6,7 +6,7 @@ restarts a track at every camera cut). The two automatic bridges we had both
 stall — kinematic consolidation / :mod:`src.identity_propagation` cannot cross a
 cut, and the persisted team-classifier **ResNet18** embeddings were *measured* to
 carry no within-team identity signal (P(same-player pair closer) = 0.43 = chance,
-see CLAUDE.md). The SoccerNet-2025 GSR winner fixes exactly this with a
+see docs/CAPABILITY_ASSESSMENT.md). The SoccerNet-2025 GSR winner fixes exactly this with a
 *purpose-trained* appearance-ReID model (OSNet) + a split-and-merge tracklet
 post-process. This module is step one: a purpose-trained ReID embedding computed
 offline over the persisted game state, and a **decisive discriminative test** of

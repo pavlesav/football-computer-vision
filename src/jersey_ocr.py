@@ -4,7 +4,7 @@ to meta-track level, for a **period-independent player identity**.
 
 Why this exists: BoT-SORT track ids restart every half, and the persisted
 team-classifier ResNet18 embeddings were measured to carry no within-team
-identity signal (see CLAUDE.md) — so cross-half outfield ReID cannot be built
+identity signal (see docs/CAPABILITY_ASSESSMENT.md) — so cross-half outfield ReID cannot be built
 on appearance similarity. Shirt numbers are printed identity: same team + same
 number in p1 and p2 = same player, regardless of how tracking fragmented them.
 

@@ -349,7 +349,7 @@ function exportJson(){
   const fname = payload.slug + '_p' + payload.period + '_verify.json';
   const text = JSON.stringify(payload, null, 2);
   // A real download works when the page is opened as a local file, but
-  // sandboxed previews (claude.ai artifacts, some viewers) silently block
+  // sandboxed previews (embedded HTML viewers) silently block
   // it — so ALWAYS also open the copy-paste modal with the same JSON.
   try {
     const blob = new Blob([text], {type:'application/json'});
